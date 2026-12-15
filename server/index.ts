@@ -93,7 +93,10 @@ console.log(`🔧 RATE LIMITING CONFIG: isDevelopment=${isDevelopment}, NODE_ENV
 // Rate limiting for API endpoints
 const apiLimiter = rateLimit({
   windowMs: isDevelopment ? 1 * 60 * 1000 : 15 * 60 * 1000, // 1 min dev, 15 min prod
-  max: isDevelopment ? 10000 : 100, // Much higher limits in development for testing
+  // 2026-12-15: 100 was hit by ~15 admin page views (each page makes several calls), which showed
+  // "Too many requests" and signed the admin out. 600 per 15 min per IP still stops scraping/abuse;
+  // login, 2-step, password reset, payment and contact keep their own strict limits.
+  max: isDevelopment ? 10000 : 600,
   message: { error: 'Too many requests, please try again later.' },
   standardHeaders: true,
   legacyHeaders: false,

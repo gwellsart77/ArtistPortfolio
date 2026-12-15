@@ -11,6 +11,7 @@ All notable changes to this project will be documented in this file.
 - Removed old "Back to Dashboard" buttons (the menu is always there).
 
 ### Fixed
+- Using the admin for a while no longer hits "Too many requests" and sends you to Login (limit 100 → 600 per 15 min; a busy server no longer counts as signed out).
 - Admin pages opened in a new tab or from a bookmark no longer bounce to Login while you are signed in.
 
 ### Added

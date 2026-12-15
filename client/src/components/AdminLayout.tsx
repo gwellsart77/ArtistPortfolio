@@ -126,15 +126,17 @@ export default function AdminLayout({ children, title, description }: AdminLayou
     fetch("/api/admin/verify-session", { credentials: "include" })
       .then((res) => {
         if (cancelled) return;
-        if (res.ok) {
-          sessionStorage.setItem("admin_authenticated", "true");
-          setSessionReady(true);
-        } else {
+        if (res.status === 401 || res.status === 403) {
           navigate("/admin/login");
+          return;
         }
+        // Signed in, or the server is just busy (429/5xx): show the page. The server still
+        // refuses every admin API call without a valid session, so this opens nothing.
+        if (res.ok) sessionStorage.setItem("admin_authenticated", "true");
+        setSessionReady(true);
       })
       .catch(() => {
-        if (!cancelled) navigate("/admin/login");
+        if (!cancelled) setSessionReady(true);
       });
     return () => {
       cancelled = true;

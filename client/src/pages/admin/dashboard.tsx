@@ -36,7 +36,7 @@ export default function AdminDashboard() {
   useEffect(() => {
     fetch("/api/admin/verify-session", { credentials: "include" })
       .then((res) => {
-        if (!res.ok) {
+        if (res.status === 401 || res.status === 403) { // only a real "not signed in" logs out (not a busy server, 429)
           sessionStorage.removeItem("admin_authenticated");
           setLocation("/admin/login");
           toast({
