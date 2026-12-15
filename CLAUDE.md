@@ -26,6 +26,7 @@ One test for anything found mid-chat: "Can the chat's goal be finished without t
 `docs/project/PROJECT_ROADMAP.md` → 🅿️ Backlog and tell Gabe in one line. No → fix it now (root cause first).
 
 ### Known failure patterns (dated)
+- 2026-12-15: Admin pages in a NEW tab bounced to Login while signed in (flag is per-tab sessionStorage). `AdminLayout` now verifies the server session before showing a page. Testing tip: a new tab has no flag.
 - 2026-11-17: Checkout used to lower stock when the order was created. It now drops in `PATCH /api/orders/:id/payment` after Stripe confirms, once. `/api/contact` has a 5/hour limit and a hidden `website` honeypot.
 - 2026-11-17: Admin settings save is `PUT /api/admin/settings` (there is no POST). Unknown `/api/*` now returns JSON 404.
 - 2026-11-17: GA was secretly fed by the `VITE_GA_MEASUREMENT_ID` Replit secret; removing the env-based init stopped tracking for ~20 min. Server now falls back to that secret.

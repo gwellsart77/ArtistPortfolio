@@ -114,6 +114,32 @@ export default function AdminLayout({ children, title, description }: AdminLayou
   const search = useSearch();
   const [menuOpen, setMenuOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  // The "signed in" flag lives in sessionStorage, which is per browser tab. Several older pages
+  // check only that flag, so a new tab (or a bookmark) bounced to the login page even though the
+  // server session was still valid. Ask the server once when the flag is missing, then show the page.
+  const [sessionReady, setSessionReady] = useState(
+    () => typeof window !== "undefined" && sessionStorage.getItem("admin_authenticated") === "true",
+  );
+  useEffect(() => {
+    if (sessionReady) return;
+    let cancelled = false;
+    fetch("/api/admin/verify-session", { credentials: "include" })
+      .then((res) => {
+        if (cancelled) return;
+        if (res.ok) {
+          sessionStorage.setItem("admin_authenticated", "true");
+          setSessionReady(true);
+        } else {
+          navigate("/admin/login");
+        }
+      })
+      .catch(() => {
+        if (!cancelled) navigate("/admin/login");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionReady, navigate]);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -241,7 +267,7 @@ export default function AdminLayout({ children, title, description }: AdminLayou
             )}
             {/* Admin pages load on demand; keep the menu visible while one loads */}
             <Suspense fallback={<p className="py-24 text-center text-sm text-[#6e6a63]">Loading…</p>}>
-              {children}
+              {sessionReady ? children : <p className="py-24 text-center text-sm text-[#6e6a63]">Loading…</p>}
             </Suspense>
           </div>
         </main>

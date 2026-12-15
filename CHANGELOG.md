@@ -10,6 +10,9 @@ All notable changes to this project will be documented in this file.
 - Overview: quick actions Upload artwork / Mark a painting sold / Edit website pages / Read messages; Artworks card shows sold count; To-do rows are links.
 - Removed old "Back to Dashboard" buttons (the menu is always there).
 
+### Fixed
+- Admin pages opened in a new tab or from a bookmark no longer bounce to Login while you are signed in.
+
 ### Added
 - Gallery: one-click "Mark sold" / "Mark available" on each artwork card (shop listing follows).
 
