@@ -1,14 +1,12 @@
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useToast } from "@/hooks/use-toast";
-import { navigateBackToDashboard } from "@/lib/navigation-utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
-  ArrowLeft, 
   Package, 
   Globe, 
   ExternalLink, 
@@ -245,15 +243,7 @@ export default function DropShipping() {
     <div className="min-h-screen bg-gray-100 p-6">
       <div className="max-w-4xl mx-auto">
         <div className="flex items-center mb-8">
-          <Button 
-            variant="ghost" 
-            onClick={() => navigateBackToDashboard(navigate)}
-            className="mr-4"
-          >
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Dashboard
-          </Button>
-          <h1 className="text-3xl font-serif">Fulfillment Management</h1>
+          <h1 className="font-serif text-3xl md:text-4xl">Fulfillment Management</h1>
         </div>
 
         <Card>

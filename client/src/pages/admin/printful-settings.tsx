@@ -142,7 +142,7 @@ export default function PrintfulSettings() {
             >
               <ArrowLeft className="h-4 w-4" />
             </Button>
-            <h1 className="text-3xl font-serif">Printful Integration</h1>
+            <h1 className="font-serif text-3xl md:text-4xl">Printful Integration</h1>
           </div>
         </div>
         
@@ -260,12 +260,6 @@ export default function PrintfulSettings() {
             </Tabs>
           </CardContent>
           <CardFooter className="flex justify-end gap-2">
-            <Button 
-              variant="outline" 
-              onClick={() => navigate("/admin/dashboard")}
-            >
-              Back to Dashboard
-            </Button>
             <Button 
               onClick={() => navigate("/admin/manage-products")}
             >

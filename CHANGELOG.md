@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## [2026-12-15] - Admin simplified
+
+### Changed
+- Admin menu: 26 links → 15, grouped by job; rarely used tools under "More settings" (closed by default). Why in `docs/project/DECISIONS.md`.
+- Website pages: one menu link with page tabs (Homepage, Gallery page, About, Contact, Footer).
+- Overview: quick actions Upload artwork / Mark a painting sold / Edit website pages / Read messages; Artworks card shows sold count; To-do rows are links.
+- Removed old "Back to Dashboard" buttons (the menu is always there).
+
+### Added
+- Gallery: one-click "Mark sold" / "Mark available" on each artwork card (shop listing follows).
+
+### Removed
+- 12 unreachable dashboard tabs and 7 unused admin page files (~1,500 lines). No server routes removed.
+
 ## [2026-11-17] - SEO overhaul + Google Analytics / Search Console report
 
 ### Fixed

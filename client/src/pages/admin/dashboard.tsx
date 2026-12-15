@@ -1,49 +1,37 @@
 import { useEffect, useState, useMemo } from "react";
-import { adminLogout } from "@/lib/admin-auth";
 import { useLocation, useSearch } from "wouter";
 import AdminLayout from "@/components/AdminLayout";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { apiRequest, queryClient } from "@/lib/queryClient";
-import { cacheInvalidation } from "@/lib/cache-invalidation";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { apiRequest } from "@/lib/queryClient";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-// Removed unused Tabs imports for type safety
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 
-// Import MFA component
-import MultiFactorAuthentication from "./mfa";
-import { 
-  UploadCloud, Edit, Palette, LogOut, 
-  Package, Settings, Shield, LayoutDashboard, 
-  Bell, FileText, Globe, Mail, HelpCircle,
-  BarChart, Key, DollarSign, MessageSquare,
-  Users, Eye, Clock, TrendingUp, Calculator, User,
-  RefreshCcw, Monitor, Smartphone, Tablet, ShoppingCart, ShoppingBag,
-  Home, Download, CreditCard, MapPin, Calendar, Image, AlignJustify
+import {
+  UploadCloud, Package, Settings, Mail, RefreshCcw, Shield, Globe,
 } from "lucide-react";
-// Removed unused SecurityPageFixed and PrintfulOrderManager imports for type safety
-// Integrated components will be loaded dynamically
+
+// Only the Overview and three settings screens live here now. The other old tabs
+// (artwork, shop, colors, fake analytics, help...) could not be reached from the menu;
+// they were removed 2026-12-15 (see docs/project/DECISIONS.md) and are in git history.
+const DASHBOARD_TABS = ["dashboard", "stripe-config", "email-config", "invoice-settings"];
 
 export default function AdminDashboard() {
-  const [location, setLocation] = useLocation();
+  const [, setLocation] = useLocation();
   const { toast } = useToast();
-  
+
   const search = useSearch();
   const searchParams = new URLSearchParams(search);
-  const activeTab = searchParams.get("tab") || searchParams.get("returnTab") || "dashboard";
-  const setActiveTab = (tab: string) => {
-    setLocation(tab === "dashboard" ? "/admin/dashboard" : `/admin/dashboard?tab=${tab}`);
-  };
-  const [pricePerSquareInch, setPricePerSquareInch] = useState("");
-  
-  
+  const requestedTab = searchParams.get("tab") || "dashboard";
+  // Old links (?tab=artwork, ?returnTab=..., ?tab=api-configuration) land on the Overview
+  const activeTab = DASHBOARD_TABS.includes(requestedTab) ? requestedTab : "dashboard";
+
   // Verify session against server on mount
   useEffect(() => {
     fetch("/api/admin/verify-session", { credentials: "include" })
@@ -65,103 +53,21 @@ export default function AdminDashboard() {
         }
       });
   }, [setLocation, toast]);
-  
-  const handleLogout = async () => {
-    await adminLogout();
-    setLocation("/admin/login");
-    toast({
-      title: "Logged out",
-      description: "You have been successfully logged out",
-    });
-  };
-  
-  // Fetch analytics data
-  const { data: analyticsData, isLoading: analyticsLoading } = useQuery({
-    queryKey: ["/api/admin/analytics/overview"],
-    refetchInterval: 5 * 60 * 1000, // Refresh every 5 minutes
-  });
 
-  // Fetch device analytics data
-  const { data: deviceAnalyticsData, isLoading: deviceAnalyticsLoading } = useQuery({
-    queryKey: ["/api/admin/analytics/devices"],
-    refetchInterval: 5 * 60 * 1000, // Refresh every 5 minutes
-  });
-
-  // Fetch price per square inch setting
-  const { data: pricePerSquareInchSetting } = useQuery({
-    queryKey: ["/api/settings/price_per_square_inch"],
-  });
-
-  // Fetch recent orders data
-  const { data: orders = [] } = useQuery<any[]>({
-    queryKey: ["/api/admin/orders"],
-  });
-
-  // Calculate recent orders (last 30 days)
-  const recentOrdersCount = useMemo(() => {
-    if (!orders || orders.length === 0) return 0;
-    
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-    
-    return orders.filter(order => {
-      const orderDate = new Date(order.createdAt);
-      return orderDate >= thirtyDaysAgo;
-    }).length;
-  }, [orders]);
-
-  // Initialize price per square inch value
-  useEffect(() => {
-    if (pricePerSquareInchSetting?.value) {
-      setPricePerSquareInch(pricePerSquareInchSetting.value);
-    }
-  }, [pricePerSquareInchSetting]);
-
-  // Handle price per square inch changes
-  const handlePricePerSquareInchChange = (e: React.ChangeEvent<HTMLInputElement>): void => {
-    // Typing only updates the box. Saving happens on blur or Enter (not on every keystroke).
-    setPricePerSquareInch(e.target.value);
-  };
-
-  const savePricePerSquareInch = async (): Promise<void> => {
-    const value = pricePerSquareInch;
-    if (value === (pricePerSquareInchSetting?.value ?? "")) return; // nothing changed
-    if (value && !isNaN(parseFloat(value)) && parseFloat(value) > 0) {
-      try {
-        await apiRequest("PUT", "/api/admin/settings", {
-          key: "price_per_square_inch",
-          value: value
-        });
-        
-        // Use automatic cache invalidation system
-        cacheInvalidation.settings();
-        queryClient.invalidateQueries({ queryKey: ["/api/settings/price_per_square_inch"] });
-        
-        toast({
-          title: "Price Updated",
-          description: `Price per square inch set to $${value}`,
-        });
-      } catch (error) {
-        console.error("Error updating price setting:", error);
-        toast({
-          title: "Error",
-          description: "Failed to update price setting",
-          variant: "destructive",
-        });
-      }
-    }
-  };
-
-  // Real numbers for the overview (these used to be typed-in placeholders)
+  // Real numbers for the overview
+  const { data: orders = [] } = useQuery<any[]>({ queryKey: ["/api/admin/orders"] });
   const { data: allArtworks = [] } = useQuery<any[]>({ queryKey: ["/api/artworks"] });
   const { data: allProducts = [] } = useQuery<any[]>({ queryKey: ["/api/products"] });
   const { data: messages = [] } = useQuery<any[]>({ queryKey: ["/api/admin/messages"] });
   const { data: commissionRequests = [] } = useQuery<any[]>({ queryKey: ["/api/admin/commission/requests"] });
   const thirtyDaysAgo = useMemo(() => Date.now() - 30 * 24 * 60 * 60 * 1000, []);
+  const orderList = Array.isArray(orders) ? orders : [];
+  const recentOrdersCount = orderList.filter((o: any) => new Date(o.createdAt).getTime() >= thirtyDaysAgo).length;
   const recentMessages = (Array.isArray(messages) ? messages : []).filter((m: any) => new Date(m.createdAt).getTime() >= thirtyDaysAgo);
   const pendingCommissions = (Array.isArray(commissionRequests) ? commissionRequests : []).filter((r: any) => (r.status || "pending") === "pending");
-  const pendingOrders = (Array.isArray(orders) ? orders : []).filter((o: any) => ["pending", "processing"].includes(String(o.status).toLowerCase()));
+  const pendingOrders = orderList.filter((o: any) => ["pending", "processing"].includes(String(o.status).toLowerCase()));
   const availableArtworks = (Array.isArray(allArtworks) ? allArtworks : []).filter((a: any) => a.status === "available");
+  const soldArtworks = (Array.isArray(allArtworks) ? allArtworks : []).filter((a: any) => a.status === "sold");
   const fmtDate = (d: string) => (d ? new Date(d).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "");
 
   return (
@@ -178,7 +84,7 @@ export default function AdminDashboard() {
               {/* Numbers */}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 {[
-                  { label: "Artworks", value: allArtworks.length, sub: `${availableArtworks.length} available`, href: "/admin/manage" },
+                  { label: "Artworks", value: allArtworks.length, sub: `${availableArtworks.length} available · ${soldArtworks.length} sold`, href: "/admin/manage" },
                   { label: "Shop products", value: allProducts.length, sub: "in the shop", href: "/admin/manage-products" },
                   { label: "Orders to handle", value: pendingOrders.length, sub: `${recentOrdersCount} in the last 30 days`, href: "/admin/orders" },
                   { label: "New messages", value: recentMessages.length, sub: "last 30 days", href: "/admin/messages" },
@@ -232,20 +138,32 @@ export default function AdminDashboard() {
                       <Button className="w-full justify-start rounded-md" onClick={() => setLocation("/admin/upload")}>
                         <UploadCloud className="h-4 w-4 mr-2" /> Upload artwork
                       </Button>
-                      <Button variant="outline" className="w-full justify-start rounded-md" onClick={() => setLocation("/admin/add-product")}>
-                        <Package className="h-4 w-4 mr-2" /> Add a shop product
+                      <Button variant="outline" className="w-full justify-start rounded-md" onClick={() => setLocation("/admin/manage")}>
+                        <Package className="h-4 w-4 mr-2" /> Mark a painting sold
                       </Button>
                       <Button variant="outline" className="w-full justify-start rounded-md" onClick={() => setLocation("/admin/settings/homepage")}>
-                        <Settings className="h-4 w-4 mr-2" /> Edit the homepage
+                        <Settings className="h-4 w-4 mr-2" /> Edit website pages
+                      </Button>
+                      <Button variant="outline" className="w-full justify-start rounded-md" onClick={() => setLocation("/admin/messages")}>
+                        <Mail className="h-4 w-4 mr-2" /> Read messages
                       </Button>
                     </div>
                   </div>
                   <div className="bg-white border border-[#e3e0da] rounded-lg p-5">
                     <h2 className="font-serif text-2xl mb-3">To do</h2>
-                    <ul className="space-y-2 text-sm">
-                      <li className="flex justify-between"><span>Orders to handle</span><span className="tabular-nums">{pendingOrders.length}</span></li>
-                      <li className="flex justify-between"><span>Commission requests waiting</span><span className="tabular-nums">{pendingCommissions.length}</span></li>
-                      <li className="flex justify-between"><span>Latest order</span><span className="text-[#6e6a63]">{orders[0] ? fmtDate(orders[0].createdAt) : "none yet"}</span></li>
+                    <ul className="text-sm -mx-2">
+                      {[
+                        { label: "Orders to handle", value: String(pendingOrders.length), href: "/admin/orders" },
+                        { label: "Commission requests waiting", value: String(pendingCommissions.length), href: "/admin/commission-requests" },
+                        { label: "Latest order", value: orderList[0] ? fmtDate(orderList[0].createdAt) : "none yet", href: "/admin/orders" },
+                      ].map((row) => (
+                        <li key={row.label}>
+                          <button type="button" onClick={() => setLocation(row.href)} className="w-full flex justify-between rounded-md px-2 py-1.5 hover:bg-[#f7f6f3]">
+                            <span>{row.label}</span>
+                            <span className="tabular-nums text-[#6e6a63]">{row.value}</span>
+                          </button>
+                        </li>
+                      ))}
                     </ul>
                   </div>
                 </div>
@@ -253,1248 +171,9 @@ export default function AdminDashboard() {
             </div>
           )}
 
-          {activeTab === "artwork" && (
-            <div>
-              <div className="mb-6">
-                <h1 className="text-3xl font-serif font-bold">Artwork Gallery Management</h1>
-              </div>
-              
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <Card className="hover:shadow-md transition-shadow bg-white">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-xl">Upload New Artwork</CardTitle>
-                    <CardDescription>Add to your gallery</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <UploadCloud className="h-16 w-16 text-neutral-300" />
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      Add new artworks to your gallery with images, descriptions, and pricing information.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      className="w-full bg-primary hover:bg-primary/90" 
-                      onClick={() => setLocation("/admin/upload")}
-                    >
-                      Add New Artwork
-                    </Button>
-                  </CardFooter>
-                </Card>
-                
-                <Card className="hover:shadow-md transition-shadow bg-white">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-xl">Manage Existing Art</CardTitle>
-                    <CardDescription>Edit your gallery</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <Edit className="h-16 w-16 text-neutral-300" />
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      Edit, update, or remove existing artworks from your gallery. Manage visibility and featured works.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      className="w-full" 
-                      onClick={() => setLocation(`/admin/manage?returnTab=${activeTab}`)}
-                    >
-                      Manage Gallery
-                    </Button>
-                  </CardFooter>
-                </Card>
-
-                <Card className="hover:shadow-md transition-shadow bg-white">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-xl">Price Calculator</CardTitle>
-                    <CardDescription>Configure artwork pricing</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <Calculator className="h-16 w-16 text-neutral-300" />
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      Set and adjust the price per square inch multiplier for automatic artwork pricing calculations.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      className="w-full" 
-                      onClick={() => setActiveTab("artwork-pricing")}
-                    >
-                      Configure Pricing
-                    </Button>
-                  </CardFooter>
-                </Card>
-              </div>
-            </div>
-          )}
-
-          {/* Shop Management Tab */}
-          {activeTab === "shop" && (
-            <div>
-              <div className="mb-6">
-                <h1 className="text-3xl font-serif font-bold">Shop Management</h1>
-              </div>
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-4 gap-6">
-                <Card className="hover:shadow-md transition-shadow bg-white">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-xl">Add New Product</CardTitle>
-                    <CardDescription>Expand your product catalog</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <Package className="h-16 w-16 text-neutral-300" />
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      Add new products to your shop including prints, originals, and merchandise with images and pricing.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      className="w-full bg-primary hover:bg-primary/90" 
-                      onClick={() => setLocation("/admin/add-product")}
-                    >
-                      Add New Product
-                    </Button>
-                  </CardFooter>
-                </Card>
-                
-                <Card className="hover:shadow-md transition-shadow bg-white">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-xl">Manage Products</CardTitle>
-                    <CardDescription>Edit your shop inventory</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <ShoppingBag className="h-16 w-16 text-neutral-300" />
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      Edit, update, or remove existing products from your shop. Manage inventory and visibility.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      className="w-full" 
-                      onClick={() => setLocation("/admin/manage-products")}
-                    >
-                      Manage Products
-                    </Button>
-                  </CardFooter>
-                </Card>
-                
-                <Card className="hover:shadow-md transition-shadow bg-white">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-xl">Drop Shipping</CardTitle>
-                    <CardDescription>Print-on-demand integrations</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <Package className="h-16 w-16 text-neutral-300" />
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      Manage Printful and Gooten integrations for automated print-on-demand fulfillment worldwide.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      className="w-full" 
-                      onClick={() => setLocation("/admin/dropshipping")}
-                    >
-                      Manage Drop Shipping
-                    </Button>
-                  </CardFooter>
-                </Card>
-                
-                <Card className="hover:shadow-md transition-shadow bg-white">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-xl">Shop Settings</CardTitle>
-                    <CardDescription>Configure your shop</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <Settings className="h-16 w-16 text-neutral-300" />
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      Configure shipping options including studio address and drop shipping alternatives.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      className="w-full" 
-                      onClick={() => setLocation("/admin/shop-settings")}
-                    >
-                      Configure Shop
-                    </Button>
-                  </CardFooter>
-                </Card>
-              </div>
-            </div>
-          )}
-
-          {/* Website Settings Tab */}
-          {activeTab === "settings" && (
-            <div className="space-y-6">
-              <div>
-                <h1 className="text-3xl font-bold">Page Settings</h1>
-                <p className="text-gray-600">Manage how your website appears to visitors</p>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                <Card className="hover:shadow-md transition-shadow">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center text-xl">
-                      <Home className="mr-2 h-5 w-5" />
-                      Homepage Settings
-                    </CardTitle>
-                    <CardDescription>Edit hero section, featured works</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <Home className="h-16 w-16 text-neutral-300" />
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      Edit hero section, featured works, and more.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      className="w-full"
-                      onClick={() => setLocation("/admin/settings/homepage")}
-                    >
-                      Configure Homepage
-                    </Button>
-                  </CardFooter>
-                </Card>
-
-                <Card className="hover:shadow-md transition-shadow">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center text-xl">
-                      <Image className="mr-2 h-5 w-5" />
-                      Gallery Settings
-                    </CardTitle>
-                    <CardDescription>Configure gallery layout and categories</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <Image className="h-16 w-16 text-neutral-300" />
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      Configure gallery layout and categories.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      className="w-full"
-                      onClick={() => setLocation("/admin/settings/gallery")}
-                    >
-                      Configure Gallery
-                    </Button>
-                  </CardFooter>
-                </Card>
-
-                <Card className="hover:shadow-md transition-shadow">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center text-xl">
-                      <User className="mr-2 h-5 w-5" />
-                      Artist Bio
-                    </CardTitle>
-                    <CardDescription>Update artist statement and biography</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <User className="h-16 w-16 text-neutral-300" />
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      Update your artist statement and biography.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      className="w-full"
-                      onClick={() => setLocation("/admin/settings/about")}
-                    >
-                      Configure Artist Bio
-                    </Button>
-                  </CardFooter>
-                </Card>
-
-                <Card className="hover:shadow-md transition-shadow">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center text-xl">
-                      <Mail className="mr-2 h-5 w-5" />
-                      Contact Settings
-                    </CardTitle>
-                    <CardDescription>Edit contact page text and display options</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <Mail className="h-16 w-16 text-neutral-300" />
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      Edit contact page text and display options.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      className="w-full"
-                      onClick={() => setLocation("/admin/settings/contact")}
-                    >
-                      Configure Contact
-                    </Button>
-                  </CardFooter>
-                </Card>
-
-                <Card className="hover:shadow-md transition-shadow">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center text-xl">
-                      <AlignJustify className="mr-2 h-5 w-5" />
-                      Footer Settings
-                    </CardTitle>
-                    <CardDescription>Edit footer content and social media links</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <AlignJustify className="h-16 w-16 text-neutral-300" />
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      Edit footer content and social media links.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      className="w-full"
-                      onClick={() => setLocation("/admin/settings/footer")}
-                    >
-                      Configure Footer
-                    </Button>
-                  </CardFooter>
-                </Card>
-
-                <Card className="hover:shadow-md transition-shadow">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center text-xl">
-                      <ShoppingCart className="mr-2 h-5 w-5" />
-                      Shop Settings
-                    </CardTitle>
-                    <CardDescription>Configure your shop display and description</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <ShoppingCart className="h-16 w-16 text-neutral-300" />
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      Configure your shop display and description.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      className="w-full"
-                      onClick={() => {
-                        const targetUrl = `/admin/shop-settings?returnTab=${activeTab}`;
-                        console.log("🔍 [MAIN DASHBOARD 'Configure Shop' BUTTON CLICKED]");
-                        console.log("🔍 Current activeTab:", activeTab);
-                        console.log("🔍 Target URL:", targetUrl);
-                        setLocation(targetUrl);
-                      }}
-                    >
-                      Configure Shop
-                    </Button>
-                  </CardFooter>
-                </Card>
-
-                <Card className="hover:shadow-md transition-shadow">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center text-xl">
-                      <FileText className="mr-2 h-5 w-5" />
-                      Commission Art Settings
-                    </CardTitle>
-                    <CardDescription>Configure pricing calculators and email notifications</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <FileText className="h-16 w-16 text-neutral-300" />
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      Configure pricing calculators and email notifications.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      className="w-full"
-                      onClick={() => setLocation("/admin/commission-settings")}
-                    >
-                      Configure Commission Art
-                    </Button>
-                  </CardFooter>
-                </Card>
-              </div>
-            </div>
-          )}
-
-          {/* Multi-Factor Authentication Tab */}
-          {activeTab === "mfa" && <MultiFactorAuthentication />}
-
-          {/* Orders Management Tab */}
-          {activeTab === "orders" && (
-            <div>
-              <div className="mb-6">
-                <h1 className="text-3xl font-serif font-bold">Orders Management</h1>
-                <p className="text-muted-foreground">Track and manage your customer orders</p>
-              </div>
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                <Card className="hover:shadow-md transition-shadow bg-white">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-xl">Order Dashboard</CardTitle>
-                    <CardDescription>Track all customer orders</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <ShoppingBag className="h-16 w-16 text-neutral-300" />
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      View all orders, track their status, manage shipping information, and communicate with customers.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      className="w-full bg-primary hover:bg-primary/90" 
-                      onClick={() => setLocation("/admin/orders")}
-                    >
-                      Go to Orders
-                    </Button>
-                  </CardFooter>
-                </Card>
-                
-                <Card className="hover:shadow-md transition-shadow bg-white">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-xl">Pending Orders</CardTitle>
-                    <CardDescription>Orders that need your attention</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <Bell className="h-16 w-16 text-neutral-300" />
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      Quickly access orders that are pending and need to be processed or shipped to customers.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      className="w-full"
-                      onClick={() => setLocation(`/admin/orders?status=pending&returnTab=${activeTab}`)}
-                    >
-                      View Pending Orders
-                    </Button>
-                  </CardFooter>
-                </Card>
-
-                <Card className="hover:shadow-md transition-shadow bg-white">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center text-xl">
-                      <FileText className="mr-2 h-5 w-5" />
-                      Invoice Settings
-                    </CardTitle>
-                    <CardDescription>Customize invoice text and branding</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <FileText className="h-16 w-16 text-neutral-300" />
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      Customize your invoice template, company information, and footer text for professional invoices.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      className="w-full"
-                      onClick={() => setActiveTab("invoice-settings")}
-                    >
-                      Edit Invoice Settings
-                    </Button>
-                  </CardFooter>
-                </Card>
-              </div>
-            </div>
-          )}
-
           {/* Invoice Settings Tab */}
           {activeTab === "invoice-settings" && (
             <InvoiceSettingsSection />
-          )}
-
-          {/* Artwork Pricing Tab */}
-          {activeTab === "artwork-pricing" && (
-            <div>
-              <div className="mb-6">
-                <h1 className="text-3xl font-serif font-bold">Artwork Price Calculator</h1>
-                <p className="text-neutral-600 mt-2">Configure the price per square inch multiplier for automatic artwork pricing calculations.</p>
-              </div>
-              
-              <Card className="max-w-2xl">
-                <CardHeader>
-                  <CardTitle className="flex items-center">
-                    <Calculator className="h-5 w-5 mr-2" />
-                    Price Configuration
-                  </CardTitle>
-                  <CardDescription>
-                    Set the multiplier used to calculate prices for original artwork based on dimensions
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-6">
-                  <div>
-                    <Label htmlFor="price-multiplier">Price Per Square Inch ($)</Label>
-                    <div className="flex items-center mt-1.5">
-                      <Input 
-                        id="price-multiplier"
-                        type="number"
-                        min="0.01"
-                        step="0.01"
-                        placeholder="4.00"
-                        value={pricePerSquareInch}
-                        onChange={handlePricePerSquareInchChange}
-                        onBlur={savePricePerSquareInch}
-                        onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-                        className="w-32"
-                      />
-                      <span className="ml-2 text-sm text-muted-foreground">per square inch</span>
-                    </div>
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <h4 className="font-medium">Pricing Formula</h4>
-                    <p className="text-sm text-muted-foreground">
-                      <strong>Price = Height × Width × ${pricePerSquareInch || "4.00"}</strong>
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      This multiplier is automatically applied when adding original artwork to calculate the final price based on the artwork's dimensions.
-                    </p>
-                  </div>
-                  
-                  <div className="bg-blue-50 p-4 rounded-lg border border-blue-200">
-                    <h4 className="font-medium text-blue-900 mb-2">Example Calculation</h4>
-                    <p className="text-sm text-blue-800">
-                      A 16" × 20" canvas would be: 16 × 20 × ${pricePerSquareInch || "4.00"} = ${((16 * 20 * (parseFloat(pricePerSquareInch) || 4.00)).toFixed(2))}
-                    </p>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-          )}
-          
-          {/* Shop Management Tab */}
-          {activeTab === "shop-management" && (
-            <div>
-              <div className="mb-6">
-                <h1 className="text-3xl font-serif font-bold">Shop Management</h1>
-              </div>
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-4 gap-6">
-                <Card className="hover:shadow-md transition-shadow bg-white">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-xl">Add New Product</CardTitle>
-                    <CardDescription>Expand your product catalog</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <Package className="h-16 w-16 text-neutral-300" />
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      Add new products to your shop including prints, originals, and merchandise with images and pricing.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      className="w-full bg-primary hover:bg-primary/90" 
-                      onClick={() => setLocation(`/admin/add-product?returnTab=${activeTab}`)}
-                    >
-                      Add New Product
-                    </Button>
-                  </CardFooter>
-                </Card>
-
-                <Card className="hover:shadow-md transition-shadow bg-white">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-xl">Manage Products</CardTitle>
-                    <CardDescription>Edit your shop inventory</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <ShoppingBag className="h-16 w-16 text-neutral-300" />
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      Edit, update, or remove existing products from your shop. Manage inventory and visibility.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      className="w-full" 
-                      onClick={() => setLocation("/admin/manage-products")}
-                    >
-                      Manage Products
-                    </Button>
-                  </CardFooter>
-                </Card>
-                
-                <Card className="hover:shadow-md transition-shadow bg-white">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-xl">Drop Shipping</CardTitle>
-                    <CardDescription>Print-on-demand integrations</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <Package className="h-16 w-16 text-neutral-300" />
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      Manage Printful and Gooten integrations for automated print-on-demand fulfillment worldwide.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      className="w-full" 
-                      onClick={() => setLocation("/admin/dropshipping")}
-                    >
-                      Manage Drop Shipping
-                    </Button>
-                  </CardFooter>
-                </Card>
-                
-                <Card className="hover:shadow-md transition-shadow bg-white">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-xl">Shop Settings</CardTitle>
-                    <CardDescription>Configure your shop</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <Settings className="h-16 w-16 text-neutral-300" />
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      Configure shipping options including studio address and drop shipping alternatives.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      className="w-full"
-                      onClick={() => setLocation("/admin/shop-settings")}
-                    >
-                      Configure Shop
-                    </Button>
-                  </CardFooter>
-                </Card>
-              </div>
-            </div>
-          )}
-
-          {/* Contact Management Tab */}
-          {activeTab === "contact-management" && (
-            <div className="space-y-6">
-              <div className="flex justify-between items-center">
-                <div>
-                  <h1 className="text-3xl font-bold">Contact Management</h1>
-                  <p className="text-gray-600">Manage customer inquiries and commission requests</p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                <Card className="hover:shadow-md transition-shadow">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center text-xl">
-                      <MessageSquare className="mr-2 h-5 w-5" />
-                      Commission Requests
-                    </CardTitle>
-                    <CardDescription>View and manage commission inquiries</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <Palette className="h-16 w-16 text-neutral-300" />
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      Review and respond to commission requests from potential clients.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      className="w-full" 
-                      onClick={() => setLocation("/admin/commission-requests")}
-                    >
-                      View Requests
-                    </Button>
-                  </CardFooter>
-                </Card>
-
-                <Card className="hover:shadow-md transition-shadow">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center text-xl">
-                      <Settings className="mr-2 h-5 w-5" />
-                      Commission Settings
-                    </CardTitle>
-                    <CardDescription>Configure commission options</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <DollarSign className="h-16 w-16 text-neutral-300" />
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      Set pricing, categories, and commission request settings.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      className="w-full"
-                      onClick={() => setLocation("/admin/commission-settings")}
-                    >
-                      Configure Settings
-                    </Button>
-                  </CardFooter>
-                </Card>
-
-                <Card className="hover:shadow-md transition-shadow">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center text-xl">
-                      <Mail className="mr-2 h-5 w-5" />
-                      Email Templates
-                    </CardTitle>
-                    <CardDescription>Manage email responses</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <FileText className="h-16 w-16 text-neutral-300" />
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      Create and edit automated email response templates.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      className="w-full"
-                      onClick={() => setLocation("/admin/email-templates")}
-                    >
-                      Edit Templates
-                    </Button>
-                  </CardFooter>
-                </Card>
-              </div>
-            </div>
-          )}
-
-          {/* Website Colors Tab */}
-          {activeTab === "colors" && (
-            <div className="space-y-6">
-              <div className="flex justify-between items-center">
-                <div>
-                  <h1 className="text-3xl font-bold">Website Colors</h1>
-                  <p className="text-gray-600">Customize your website's color scheme and branding</p>
-                </div>
-                <Button 
-                  variant="outline" 
-                  onClick={() => setLocation("/admin/settings/colors")}
-                  className="flex items-center gap-2"
-                >
-                  <Palette className="w-4 h-4" />
-                  Customize Colors
-                </Button>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                <Card className="bg-white shadow-sm">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center text-lg">
-                      <Palette className="mr-2 h-5 w-5" />
-                      Color Scheme
-                    </CardTitle>
-                    <CardDescription>Manage your website's visual identity</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <Palette className="h-16 w-16 text-neutral-300" />
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      Set primary background, text, and accent colors to match your brand.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      className="w-full"
-                      onClick={() => setLocation("/admin/settings/colors")}
-                    >
-                      Customize Colors
-                    </Button>
-                  </CardFooter>
-                </Card>
-
-                <Card className="bg-white shadow-sm">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-lg">Live Preview</CardTitle>
-                    <CardDescription>See changes in real-time</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <div className="h-16 w-16 bg-gradient-to-br from-purple-400 to-pink-400 rounded-lg"></div>
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      Preview your color changes before applying them to your live website.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      variant="outline"
-                      className="w-full"
-                      onClick={() => window.open("/", "_blank")}
-                    >
-                      View Live Site
-                    </Button>
-                  </CardFooter>
-                </Card>
-
-                <Card className="bg-white shadow-sm">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-lg">Reset Options</CardTitle>
-                    <CardDescription>Restore default colors</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <div className="h-16 w-16 bg-gray-200 rounded-lg flex items-center justify-center">
-                        <span className="text-gray-400 text-xs">Default</span>
-                      </div>
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      Quickly restore your website to the original color scheme.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      variant="outline"
-                      className="w-full"
-                    >
-                      Reset to Default
-                    </Button>
-                  </CardFooter>
-                </Card>
-              </div>
-              
-              {/* Under Construction Notice */}
-              <div className="text-center py-6">
-                <p className="text-sm text-muted-foreground italic">
-                  Under construction. Coming with future updates.
-                </p>
-              </div>
-            </div>
-          )}
-
-          {/* Analytics Tab */}
-          {activeTab === "analytics" && (
-            <div className="space-y-6">
-              <div className="flex justify-between items-center">
-                <div>
-                  <h1 className="text-3xl font-bold">Website Analytics</h1>
-                  <p className="text-gray-600">Track visitor behavior and site performance</p>
-                </div>
-                <div className="flex gap-2">
-                  <Button 
-                    variant="outline" 
-                    onClick={() => setLocation("/admin/analytics-settings")}
-                    className="flex items-center gap-2"
-                  >
-                    <Settings className="w-4 h-4" />
-                    Analytics Settings
-                  </Button>
-                  <Button 
-                    variant="outline" 
-                    onClick={() => window.location.reload()}
-                    className="flex items-center gap-2"
-                  >
-                    <RefreshCcw className="w-4 h-4" />
-                    Refresh Data
-                  </Button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                <Card>
-                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Total Page Views</CardTitle>
-                    <Eye className="h-4 w-4 text-muted-foreground" />
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold">
-                      {analyticsLoading ? "--" : (analyticsData?.totalPageViews || 0)}
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      {analyticsLoading ? "Loading analytics..." : "All time"}
-                    </p>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Unique Visitors</CardTitle>
-                    <Users className="h-4 w-4 text-muted-foreground" />
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold">
-                      {analyticsLoading ? "--" : (analyticsData?.uniqueVisitors || 0)}
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      {analyticsLoading ? "Loading analytics..." : "All time"}
-                    </p>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Avg. Session Duration</CardTitle>
-                    <Clock className="h-4 w-4 text-muted-foreground" />
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold">
-                      {analyticsLoading ? "--" : "2m 34s"}
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      {analyticsLoading ? "Loading analytics..." : "Average"}
-                    </p>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Bounce Rate</CardTitle>
-                    <TrendingUp className="h-4 w-4 text-muted-foreground" />
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-2xl font-bold">
-                      {analyticsLoading ? "--" : "32%"}
-                    </div>
-                    <p className="text-xs text-muted-foreground">
-                      {analyticsLoading ? "Loading analytics..." : "This month"}
-                    </p>
-                  </CardContent>
-                </Card>
-              </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Popular Pages</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-4">
-                      {analyticsLoading ? (
-                        <div className="text-sm text-gray-600">Loading popular pages...</div>
-                      ) : !analyticsData?.popularPages?.length ? (
-                        <div className="text-sm text-gray-600">No page data available yet</div>
-                      ) : (
-                        analyticsData.popularPages.map((page: any, index: number) => (
-                          <div key={page.path} className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                              <span className="text-xs bg-gray-100 px-2 py-1 rounded">
-                                #{index + 1}
-                              </span>
-                              <span className="text-sm font-medium truncate">
-                                {page.path === '/' ? 'Homepage' : page.path}
-                              </span>
-                            </div>
-                            <span className="text-sm text-gray-600">
-                              {page.views} views
-                            </span>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Device Analytics</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-4">
-                      {deviceAnalyticsLoading ? (
-                        <div className="text-sm text-gray-600">Loading device analytics...</div>
-                      ) : deviceAnalyticsData?.total === 0 ? (
-                        <div className="text-sm text-gray-600">No device data available yet</div>
-                      ) : (
-                        <>
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                              <Monitor className="h-4 w-4" />
-                              <span>Desktop</span>
-                            </div>
-                            <span className="text-sm font-medium">
-                              {deviceAnalyticsData?.devices?.find(d => d.device === 'desktop')?.count || 0} visits 
-                              ({deviceAnalyticsData?.devices?.find(d => d.device === 'desktop')?.percentage || 0}%)
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                              <Smartphone className="h-4 w-4" />
-                              <span>Mobile</span>
-                            </div>
-                            <span className="text-sm font-medium">
-                              {deviceAnalyticsData?.devices?.find(d => d.device === 'mobile')?.count || 0} visits 
-                              ({deviceAnalyticsData?.devices?.find(d => d.device === 'mobile')?.percentage || 0}%)
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                              <Tablet className="h-4 w-4" />
-                              <span>Tablet</span>
-                            </div>
-                            <span className="text-sm font-medium">
-                              {deviceAnalyticsData?.devices?.find(d => d.device === 'tablet')?.count || 0} visits 
-                              ({deviceAnalyticsData?.devices?.find(d => d.device === 'tablet')?.percentage || 0}%)
-                            </span>
-                          </div>
-                          {deviceAnalyticsData?.total && (
-                            <div className="pt-2 border-t text-xs text-gray-500">
-                              Total tracked visits: {deviceAnalyticsData.total}
-                            </div>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
-            </div>
-          )}
-
-
-
-          {/* API Configuration Tab */}
-          {activeTab === "api-configuration" && (
-            <div className="space-y-6">
-              <div>
-                <h1 className="text-3xl font-bold">API Configuration</h1>
-                <p className="text-gray-600">Manage integrations and API settings</p>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                <Card className="hover:shadow-md transition-shadow">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center text-xl">
-                      <Package className="mr-2 h-5 w-5" />
-                      Print Services
-                    </CardTitle>
-                    <CardDescription>Printful & Gooten configuration</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <Settings className="h-16 w-16 text-neutral-300" />
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      Configure API keys for print-on-demand services.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      className="w-full" 
-                      onClick={() => setLocation("/admin/printful-settings")}
-                    >
-                      Configure APIs
-                    </Button>
-                  </CardFooter>
-                </Card>
-
-                <Card className="hover:shadow-md transition-shadow">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center text-xl">
-                      <ShoppingCart className="mr-2 h-5 w-5" />
-                      Payment Processing
-                    </CardTitle>
-                    <CardDescription>Stripe payment configuration</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <Key className="h-16 w-16 text-neutral-300" />
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      Set up payment processing for your online store.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      className="w-full"
-                      onClick={() => setActiveTab("stripe-config")}
-                    >
-                      Configure Payments
-                    </Button>
-                  </CardFooter>
-                </Card>
-
-                <Card className="hover:shadow-md transition-shadow">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center text-xl">
-                      <Mail className="mr-2 h-5 w-5" />
-                      Email Services
-                    </CardTitle>
-                    <CardDescription>SMTP and email configuration</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <Globe className="h-16 w-16 text-neutral-300" />
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      Configure email delivery for notifications and responses.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      className="w-full"
-                      onClick={() => setActiveTab("email-config")}
-                    >
-                      Configure Email
-                    </Button>
-                  </CardFooter>
-                </Card>
-
-                <Card className="hover:shadow-md transition-shadow">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center text-xl">
-                      <Package className="mr-2 h-5 w-5" />
-                      Shipping Services
-                    </CardTitle>
-                    <CardDescription>USPS, FedEx, UPS configuration</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <ShoppingCart className="h-16 w-16 text-neutral-300" />
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      Configure shipping APIs for real-time rates and tracking.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      className="w-full"
-                      onClick={() => setLocation("/admin/shop-settings")}
-                    >
-                      Configure Shipping
-                    </Button>
-                  </CardFooter>
-                </Card>
-
-                <Card className="hover:shadow-md transition-shadow">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center text-xl">
-                      <BarChart className="mr-2 h-5 w-5" />
-                      Analytics Services
-                    </CardTitle>
-                    <CardDescription>Google Analytics & tracking</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <TrendingUp className="h-16 w-16 text-neutral-300" />
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      Configure Google Analytics and other tracking services.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      className="w-full"
-                      onClick={() => setLocation("/admin/analytics-settings")}
-                    >
-                      Configure Analytics
-                    </Button>
-                  </CardFooter>
-                </Card>
-              </div>
-            </div>
-          )}
-
-          {/* Help & Support Tab */}
-          {activeTab === "help-support" && (
-            <div className="space-y-6">
-              <div>
-                <h1 className="text-3xl font-bold">Help & Support</h1>
-                <p className="text-gray-600">Resources and guides for managing your artist website</p>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                <Card className="hover:shadow-md transition-shadow">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center text-xl">
-                      <FileText className="mr-2 h-5 w-5" />
-                      Getting Started
-                    </CardTitle>
-                    <CardDescription>Basic setup and configuration</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <HelpCircle className="h-16 w-16 text-neutral-300" />
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      Learn how to set up your artist website and upload your first artwork.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      className="w-full" 
-                      onClick={() => setLocation("/admin/help/getting-started")}
-                    >
-                      View Guide
-                    </Button>
-                  </CardFooter>
-                </Card>
-
-                <Card className="hover:shadow-md transition-shadow">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center text-xl">
-                      <ShoppingBag className="mr-2 h-5 w-5" />
-                      Shop Management
-                    </CardTitle>
-                    <CardDescription>Managing products and orders</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <Package className="h-16 w-16 text-neutral-300" />
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      Comprehensive guide to managing your online shop and processing orders.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      className="w-full"
-                      onClick={() => setLocation("/admin/help/managing-shop")}
-                    >
-                      View Guide
-                    </Button>
-                  </CardFooter>
-                </Card>
-
-                <Card className="hover:shadow-md transition-shadow">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center text-xl">
-                      <Image className="mr-2 h-5 w-5" />
-                      Gallery Setup
-                    </CardTitle>
-                    <CardDescription>Organizing your artwork gallery</CardDescription>
-                  </CardHeader>
-                  <CardContent className="pb-2">
-                    <div className="flex justify-center">
-                      <Palette className="h-16 w-16 text-neutral-300" />
-                    </div>
-                    <p className="text-sm text-neutral-600 mt-4">
-                      Best practices for organizing and displaying your artwork portfolio.
-                    </p>
-                  </CardContent>
-                  <CardFooter>
-                    <Button 
-                      className="w-full"
-                      onClick={() => setLocation("/admin/help/setting-up-gallery")}
-                    >
-                      View Guide
-                    </Button>
-                  </CardFooter>
-                </Card>
-              </div>
-            </div>
           )}
 
           {/* Stripe Configuration Tab */}
@@ -1520,7 +199,6 @@ const stripeSchema = z.object({
 });
 
 function StripeConfigSection() {
-  const [, goTo] = useLocation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [, navigate] = useLocation();
@@ -1595,7 +273,7 @@ function StripeConfigSection() {
     return (
       <div className="space-y-6">
         <div>
-          <h1 className="text-3xl font-bold">Payment Processing Configuration</h1>
+          <h1 className="font-serif text-3xl md:text-4xl">Payment Processing Configuration</h1>
           <p className="text-gray-600">Loading configuration...</p>
         </div>
       </div>
@@ -1606,14 +284,7 @@ function StripeConfigSection() {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <Button
-            variant="ghost"
-            onClick={() => goTo("/admin/dashboard?tab=api-configuration")}
-            className="mb-4 text-gray-600 hover:text-gray-900"
-          >
-            ← Back to API Configuration
-          </Button>
-          <h1 className="text-3xl font-bold">Payment Processing Configuration</h1>
+          <h1 className="font-serif text-3xl md:text-4xl">Payment Processing Configuration</h1>
           <p className="text-gray-600">Configure Stripe for payment processing</p>
         </div>
       </div>
@@ -1752,7 +423,6 @@ const emailSchema = z.object({
 });
 
 function EmailConfigSection() {
-  const [, goTo] = useLocation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [, navigate] = useLocation();
@@ -1834,7 +504,7 @@ function EmailConfigSection() {
     return (
       <div className="space-y-6">
         <div>
-          <h1 className="text-3xl font-bold">Email Configuration</h1>
+          <h1 className="font-serif text-3xl md:text-4xl">Email Configuration</h1>
           <p className="text-gray-600">Loading configuration...</p>
         </div>
       </div>
@@ -1845,14 +515,7 @@ function EmailConfigSection() {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <Button
-            variant="ghost"
-            onClick={() => goTo("/admin/dashboard?tab=api-configuration")}
-            className="mb-4 text-gray-600 hover:text-gray-900"
-          >
-            ← Back to API Configuration
-          </Button>
-          <h1 className="text-3xl font-bold">Email Configuration</h1>
+          <h1 className="font-serif text-3xl md:text-4xl">Email Configuration</h1>
           <p className="text-gray-600">Configure SMTP settings for email delivery</p>
         </div>
       </div>
@@ -2156,7 +819,7 @@ function InvoiceSettingsSection() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold">Invoice Settings</h1>
+        <h1 className="font-serif text-3xl md:text-4xl">Invoice Settings</h1>
         <p className="text-gray-600">Customize your invoice template and branding</p>
       </div>
 

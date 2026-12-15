@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { ArrowLeft, Save, Truck, MapPin, Globe, ExternalLink, RefreshCw, AlertCircle, Check, Plus, Trash2, ChevronUp, ChevronDown, GripVertical, Package, X, Info } from "lucide-react";
+import { Save, Truck, MapPin, Globe, ExternalLink, RefreshCw, AlertCircle, Check, Plus, Trash2, ChevronUp, ChevronDown, GripVertical, Package, X, Info } from "lucide-react";
 import { navigateBackToDashboard } from "@/lib/navigation-utils";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -694,15 +694,7 @@ export default function ShopSettings() {
     <div className="min-h-screen bg-gray-100 p-6">
       <div className="max-w-4xl mx-auto">
         <div className="flex items-center mb-8">
-          <Button 
-            variant="ghost" 
-            onClick={() => navigateBackToDashboard(navigate)}
-            className="mr-4"
-          >
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Dashboard
-          </Button>
-          <h1 className="text-3xl font-serif">Shop Settings</h1>
+          <h1 className="font-serif text-3xl md:text-4xl">Shop Settings</h1>
         </div>
         
         <Card>

@@ -17,6 +17,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { CVEditor } from "@/components/cv-editor";
+const WEBSITE_PAGE_TABS = [
+  { value: "homepage", label: "Homepage" },
+  { value: "gallery", label: "Gallery page" },
+  { value: "about", label: "About page" },
+  { value: "contact", label: "Contact page" },
+  { value: "footer", label: "Footer" },
+];
+
 export default function WebsiteSettings() {
   const [location, navigate] = useLocation();
   const { toast } = useToast();
@@ -1515,28 +1523,34 @@ export default function WebsiteSettings() {
   };
   
   return (
-    <div className="min-h-screen bg-gray-50/50">
-      {/* Header */}
-      <div className="bg-white border-b border-gray-200">
-        <div className="flex h-16 items-center px-6">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => navigate("/admin/dashboard")}
-            className="mr-4"
-          >
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Dashboard
-          </Button>
-          <div>
-            <h1 className="text-xl font-semibold text-gray-900">Page Settings</h1>
-            <p className="text-sm text-gray-500">Configure how your website pages appear to visitors</p>
-          </div>
-        </div>
+    <div>
+      {/* Header: one "Website pages" menu link, with the five pages as tabs here */}
+      <div className="mb-6">
+        <h1 className="font-serif text-3xl md:text-4xl">Website pages</h1>
+        <p className="text-sm text-[#6e6a63] mt-1">Change the words and pictures visitors see. Pick a page, edit, then Save.</p>
+        <nav className="mt-5 flex flex-wrap gap-x-6 gap-y-2 border-b border-[#e3e0da]" aria-label="Website pages">
+          {WEBSITE_PAGE_TABS.map((t) => (
+            <button
+              key={t.value}
+              type="button"
+              aria-current={activeTab === t.value ? "page" : undefined}
+              onClick={() => {
+                if (t.value === activeTab) return;
+                if (isChanged && !window.confirm("You have unsaved changes on this page. Leave without saving?")) return;
+                handleTabChange(t.value);
+              }}
+              className={`-mb-px pb-2 text-xs uppercase tracking-[0.14em] border-b ${
+                activeTab === t.value ? "text-[#1b1a18] border-[#8b6b3e]" : "text-[#6e6a63] border-transparent hover:text-[#1b1a18]"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </nav>
       </div>
 
       {/* Content */}
-      <div className="p-6">
+      <div>
         
         <Tabs 
           defaultValue="homepage" 

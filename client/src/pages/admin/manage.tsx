@@ -79,6 +79,27 @@ export default function ManageGallery() {
     },
   });
 
+  // One-click sold / available. The server also updates the linked shop product (both ways).
+  const availabilityMutation = useMutation({
+    mutationFn: async ({ id, available }: { id: number; available: boolean }) => {
+      await apiRequest("PATCH", `/api/admin/artworks/${id}/availability`, { available });
+      return { available };
+    },
+    onSuccess: ({ available }) => {
+      cacheInvalidation.artworks();
+      cacheInvalidation.products();
+      toast({
+        title: available ? "Marked available" : "Marked sold",
+        description: available
+          ? "It shows as available in the gallery and the shop."
+          : "It shows as sold in the gallery, and the shop listing is sold out too.",
+      });
+    },
+    onError: () => {
+      toast({ title: "Couldn't change it", description: "Please try again. If it keeps failing, sign in again.", variant: "destructive" });
+    },
+  });
+
   // Update artwork order mutation
   const updateOrderMutation = useMutation({
     mutationFn: async (orderedIds: number[]) => {
@@ -448,6 +469,16 @@ export default function ManageGallery() {
                               <Trash2 className="h-4 w-4" />
                             </Button>
                           </div>
+                        )}
+                        {!reorderMode && (artwork.status === "available" || artwork.status === "sold") && (
+                          <Button
+                            variant={artwork.status === "available" ? "default" : "outline"}
+                            size="sm"
+                            disabled={availabilityMutation.isPending}
+                            onClick={() => availabilityMutation.mutate({ id: artwork.id, available: artwork.status !== "available" })}
+                          >
+                            {artwork.status === "available" ? "Mark sold" : "Mark available"}
+                          </Button>
                         )}
                       </div>
                     </CardContent>

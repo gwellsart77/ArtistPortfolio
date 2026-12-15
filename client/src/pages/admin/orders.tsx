@@ -1,7 +1,6 @@
 import { useState, useMemo, ChangeEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { navigateBackToDashboard } from "@/lib/navigation-utils";
 import { format, formatDistanceToNow, subDays, parseISO } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -41,7 +40,6 @@ import {
   PaginationPrevious,
 } from "@/components/ui/pagination";
 import {
-  ArrowLeft,
   Download,
   Eye,
   Filter,
@@ -442,17 +440,8 @@ export default function OrdersManagement() {
       <div className="flex justify-between items-center mb-6">
         <div>
           <div className="flex items-center gap-2 mb-2">
-            <Button 
-              variant="ghost" 
-              size="sm" 
-              onClick={() => navigateBackToDashboard(navigate)}
-              className="text-muted-foreground"
-            >
-              <ArrowLeft className="h-4 w-4 mr-1" />
-              Back to Dashboard
-            </Button>
           </div>
-          <h1 className="text-3xl font-serif">Orders Management</h1>
+          <h1 className="font-serif text-3xl md:text-4xl">Orders Management</h1>
           <p className="text-muted-foreground">
             View and manage all customer orders, track sales, and analyze business performance
           </p>

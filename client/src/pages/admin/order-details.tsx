@@ -415,7 +415,7 @@ export default function OrderDetails() {
 
       <div className="flex justify-between items-center mb-6">
         <div>
-          <h1 className="text-3xl font-serif">
+          <h1 className="font-serif text-3xl md:text-4xl">
             {isLoading ? (
               <Skeleton className="h-10 w-48" />
             ) : (

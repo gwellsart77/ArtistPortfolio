@@ -63,7 +63,7 @@ Live state: `CLAUDE.md` (repo root). Why things were decided: `docs/project/DECI
   Done already (2026-11-16/17, live): IGHIH price, two hidden products back in the shop, genre wording in hero/footer/meta, shop description, "Immaginative" typo, Portland placeholder bio
 - [ ] [FIX] **Upload larger artwork photos** — P2 [G+C]
   Found: 2026-11-16 · Why it matters: most photos are ~720 px tall, so full screen and zoom look soft · Owner: Gabe (photos, 2000-2500 px long edge) + Claude (upload)
-- [ ] [BUILD] **Admin polish: contact-form spam filter, remove old "Back to Dashboard" headers, price-per-sq-inch box saves on every keystroke, settings.tsx (3,900 lines) cleanup incl. unused "Website Colors"** — P3
+- [ ] [BUILD] **Admin polish: settings.tsx (3,900 lines) cleanup incl. hidden "Website Colors"/SEO/maintenance tabs** — P3 (spam filter, sq-inch save done 2026-11-17; Back-to-Dashboard headers, menu and dead dashboard tabs done 2026-12-15)
   Found: 2026-11-16 by the admin review · Source: Claude · Owner: Sonnet chat
 - [ ] [BUILD] **Compact mobile header + per-painting share link from the viewer + lazy-load shop/About images** — P3
   Found: 2026-11-16 · Why it matters: the phone header uses ~125 px before any art; `/artwork/:id/:slug` pages now exist to share · Owner: Sonnet chat

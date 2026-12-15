@@ -443,7 +443,7 @@ export default function ArtworkEdit() {
             <ChevronLeft className="h-4 w-4 mr-2" />
             Back to Manage
           </Button>
-          <h1 className="text-3xl font-serif">Edit Artwork</h1>
+          <h1 className="font-serif text-3xl md:text-4xl">Edit Artwork</h1>
         </div>
         
         <Card className="mb-8">

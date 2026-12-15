@@ -10,8 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 // Removed unused apiRequest import for type safety
 import { cacheInvalidation } from "@/lib/cache-invalidation";
-import { Mail, Settings, Save, ArrowLeft, Eye, Calculator, Users } from "lucide-react";
-import { navigateBackToDashboard } from "@/lib/navigation-utils";
+import { Mail, Settings, Save, Eye, Calculator, Users } from "lucide-react";
 
 // TypeScript interface for commission settings API response
 interface CommissionSettingsData {
@@ -229,15 +228,7 @@ export default function CommissionSettings() {
       <div className="min-h-screen bg-gray-100 p-6">
         <div className="max-w-4xl mx-auto">
           <div className="flex items-center mb-8">
-            <Button 
-              variant="ghost" 
-              onClick={() => navigateBackToDashboard(navigate)}
-              className="mr-4"
-            >
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              Back to Dashboard
-            </Button>
-            <h1 className="text-3xl font-serif">Commission Settings</h1>
+            <h1 className="font-serif text-3xl md:text-4xl">Commission Settings</h1>
           </div>
           <Card>
             <CardContent className="p-12 text-center">
@@ -254,15 +245,7 @@ export default function CommissionSettings() {
     <div className="min-h-screen bg-gray-100 p-6">
       <div className="max-w-4xl mx-auto">
         <div className="flex items-center mb-8">
-          <Button 
-            variant="ghost" 
-            onClick={() => navigateBackToDashboard(navigate)}
-            className="mr-4"
-          >
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Dashboard
-          </Button>
-          <h1 className="text-3xl font-serif">Commission Settings</h1>
+          <h1 className="font-serif text-3xl md:text-4xl">Commission Settings</h1>
         </div>
 
         <Card>

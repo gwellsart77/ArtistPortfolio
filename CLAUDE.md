@@ -228,10 +228,13 @@ shared/
 - **Every admin page renders inside `AdminLayout`** (wrapped in `App.tsx`, except login,
   forgot-password, and `manage`/`upload`/`messages`/`dashboard`, which use it directly).
   The one menu lives in `ADMIN_NAV` in `AdminLayout.tsx`; only add links to pages that exist.
-- The dashboard's tabs live in the URL: `/admin/dashboard?tab=stripe-config|email-config|api-configuration|...`.
+- The dashboard's tabs live in the URL: `/admin/dashboard?tab=stripe-config|email-config|invoice-settings`; any other `tab` shows the Overview
+  (12 unreachable tabs and the API-keys hub were removed 2026-12-15).
+- Menu (2026-12-15): 15 links by job + "More settings" (collapsible: email templates, invoices, Printful, drop shipping).
+  Website pages = one link, page tabs inside `settings.tsx` (`WEBSITE_PAGE_TABS`). Gallery cards have one-click Mark sold/available.
   The Overview shows real counts and latest Inbox messages (no placeholder numbers).
 - Inbox: `/admin/messages` (contact-form messages, `GET /api/admin/messages`).
-- Older pages still draw their own "Back to Dashboard" headers; `.admin-main` CSS flattens their grey frame.
+- Old "Back to Dashboard" buttons were removed 2026-12-15 (the menu is always visible); `.admin-main` CSS flattens old grey page frames.
 - **Security rules (do not undo):** every `/api/admin/*` route requires sign-in via one middleware
   near the top of `registerRoutes` (only login, logout, 2-step status, session check and password
   reset are public). `GET /api/settings*` never returns secret keys to the public

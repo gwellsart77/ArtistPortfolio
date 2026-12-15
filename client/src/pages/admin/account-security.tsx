@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { AlertCircle, ArrowLeft, KeyRound, ShieldCheck, Smartphone } from "lucide-react";
+import { AlertCircle, KeyRound, ShieldCheck, Smartphone } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 
 // Password update form schema
@@ -305,15 +305,7 @@ export default function AccountSecurity() {
     <div className="min-h-screen bg-gray-100 p-6">
       <div className="max-w-4xl mx-auto">
         <div className="flex items-center mb-8">
-          <Button 
-            variant="ghost" 
-            onClick={() => navigate("/admin/dashboard")}
-            className="mr-4"
-          >
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Dashboard
-          </Button>
-          <h1 className="text-3xl font-serif">Account Security</h1>
+          <h1 className="font-serif text-3xl md:text-4xl">Account Security</h1>
         </div>
         
         <Tabs 

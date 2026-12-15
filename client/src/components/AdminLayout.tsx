@@ -3,10 +3,10 @@ import { Link, useLocation, useSearch } from "wouter";
 import { adminLogout } from "@/lib/admin-auth";
 import type { LucideIcon } from "lucide-react";
 import {
-  LayoutDashboard, Image, Upload, Package, Plus, FileText, Settings,
-  Inbox, MessageSquare, SlidersHorizontal, Mail, Home, User, Phone,
-  PanelBottom, BarChart3, CreditCard, Send, KeyRound, Printer, Truck,
-  Shield, HelpCircle, ExternalLink, LogOut, Menu, X,
+  LayoutDashboard, Image, Upload, Package, FileText, Settings,
+  Inbox, MessageSquare, SlidersHorizontal, Mail, Home,
+  BarChart3, CreditCard, Send, Printer, Truck,
+  Shield, HelpCircle, ExternalLink, LogOut, Menu, X, ChevronDown,
 } from "lucide-react";
 
 interface AdminLayoutProps {
@@ -24,13 +24,16 @@ interface NavItem {
 
 interface NavGroup {
   label?: string;
+  /** Closed by default; opens by itself when one of its pages is showing. */
+  collapsible?: boolean;
   items: NavItem[];
 }
 
 /**
  * One menu for the whole admin. Every link here goes to a page that exists.
- * (The old menu had links to pages that were never built, and three different
- * admin layouts depending on the page.)
+ * Simplified 2026-12-15 (26 links → 15 visible): one link per job, buttons that already
+ * sit inside a page (Add product, the old API-keys hub, five page-settings links) were
+ * folded in, and tools Gabe doesn't use yet sit under "More settings" (closed by default).
  */
 export const ADMIN_NAV: NavGroup[] = [
   { items: [{ label: "Overview", href: "/admin/dashboard", icon: LayoutDashboard }] },
@@ -44,10 +47,8 @@ export const ADMIN_NAV: NavGroup[] = [
   {
     label: "Shop",
     items: [
-      { label: "Products", href: "/admin/manage-products", icon: Package },
-      { label: "Add product", href: "/admin/add-product", icon: Plus },
+      { label: "Shop products", href: "/admin/manage-products", icon: Package },
       { label: "Orders", href: "/admin/orders", icon: FileText },
-      { label: "Shop settings", href: "/admin/shop-settings", icon: Settings },
     ],
   },
   {
@@ -55,36 +56,34 @@ export const ADMIN_NAV: NavGroup[] = [
     items: [
       { label: "Inbox", href: "/admin/messages", icon: Inbox },
       { label: "Commission requests", href: "/admin/commission-requests", icon: MessageSquare },
-      { label: "Commission settings", href: "/admin/commission-settings", icon: SlidersHorizontal },
-      { label: "Email templates", href: "/admin/email-templates", icon: Mail },
     ],
   },
   {
     label: "Website",
     items: [
-      { label: "Homepage", href: "/admin/settings/homepage", icon: Home },
-      { label: "Gallery page", href: "/admin/settings/gallery", icon: Image },
-      { label: "About page", href: "/admin/settings/about", icon: User },
-      { label: "Contact page", href: "/admin/settings/contact", icon: Phone },
-      { label: "Footer", href: "/admin/settings/footer", icon: PanelBottom },
-      { label: "Visitor analytics", href: "/admin/analytics-settings", icon: BarChart3 },
+      { label: "Website pages", href: "/admin/settings/homepage", icon: Home },
+      { label: "Visitor stats", href: "/admin/analytics-settings", icon: BarChart3 },
     ],
   },
   {
-    label: "Connections",
+    label: "Settings",
     items: [
+      { label: "Shop & shipping", href: "/admin/shop-settings", icon: Settings },
+      { label: "Commissions", href: "/admin/commission-settings", icon: SlidersHorizontal },
       { label: "Payments (Stripe)", href: "/admin/dashboard?tab=stripe-config", icon: CreditCard },
       { label: "Email sending", href: "/admin/dashboard?tab=email-config", icon: Send },
-      { label: "API keys", href: "/admin/dashboard?tab=api-configuration", icon: KeyRound },
-      { label: "Printful", href: "/admin/printful-settings", icon: Printer },
-      { label: "Drop shipping", href: "/admin/dropshipping", icon: Truck },
+      { label: "Password & 2-step", href: "/admin/account-security", icon: Shield },
+      { label: "Help", href: "/admin/help-guides/getting-started", icon: HelpCircle },
     ],
   },
   {
-    label: "Account",
+    label: "More settings",
+    collapsible: true,
     items: [
-      { label: "Password & 2-step", href: "/admin/account-security", icon: Shield },
-      { label: "Help", href: "/admin/help-guides/getting-started", icon: HelpCircle },
+      { label: "Email templates", href: "/admin/email-templates", icon: Mail },
+      { label: "Invoice details", href: "/admin/dashboard?tab=invoice-settings", icon: FileText },
+      { label: "Printful (prints)", href: "/admin/printful-settings", icon: Printer },
+      { label: "Drop shipping", href: "/admin/dropshipping", icon: Truck },
     ],
   },
 ];
@@ -100,6 +99,10 @@ function isItemActive(href: string, path: string, search: string): boolean {
   if (path === hrefPath) return true;
   // Sub-pages: /admin/edit/12 belongs to Gallery, /admin/edit-product/3 to Products, /admin/orders/5 to Orders
   if (hrefPath === "/admin/manage" && path.startsWith("/admin/edit/")) return true;
+  if (hrefPath === "/admin/manage-products" && path === "/admin/add-product") return true;
+  if (hrefPath === "/admin/settings/homepage" && path.startsWith("/admin/settings/")) return true;
+  if (hrefPath === "/admin/commission-settings" && path === "/admin/commission-categories") return true;
+  if (hrefPath === "/admin/printful-settings" && path === "/admin/import-gooten-product") return true;
   if (hrefPath === "/admin/manage-products" && path.startsWith("/admin/edit-product/")) return true;
   if (hrefPath === "/admin/orders" && path.startsWith("/admin/orders/")) return true;
   if (hrefPath.startsWith("/admin/help-guides") && path.startsWith("/admin/help-guides")) return true;
@@ -110,6 +113,7 @@ export default function AdminLayout({ children, title, description }: AdminLayou
   const [location, navigate] = useLocation();
   const search = useSearch();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -122,11 +126,25 @@ export default function AdminLayout({ children, title, description }: AdminLayou
 
   const nav = (
     <nav className="px-3 py-4 space-y-5" aria-label="Admin">
-      {ADMIN_NAV.map((group, gi) => (
+      {ADMIN_NAV.map((group, gi) => {
+        const groupActive = group.items.some((item) => isItemActive(item.href, location, search));
+        const open = !group.collapsible || moreOpen || groupActive;
+        return (
         <div key={gi}>
-          {group.label && (
+          {group.label && group.collapsible ? (
+            <button
+              type="button"
+              onClick={() => setMoreOpen((v) => !v)}
+              aria-expanded={open}
+              className="w-full flex items-center justify-between px-3 mb-1.5 text-[11px] uppercase tracking-[0.14em] text-[#6e6a63] hover:text-[#1b1a18]"
+            >
+              {group.label}
+              <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
+            </button>
+          ) : group.label ? (
             <p className="px-3 mb-1.5 text-[11px] uppercase tracking-[0.14em] text-[#6e6a63]">{group.label}</p>
-          )}
+          ) : null}
+          {open && (
           <ul className="space-y-0.5">
             {group.items.map((item) => {
               const active = isItemActive(item.href, location, search);
@@ -149,8 +167,10 @@ export default function AdminLayout({ children, title, description }: AdminLayou
               );
             })}
           </ul>
+          )}
         </div>
-      ))}
+        );
+      })}
     </nav>
   );
 

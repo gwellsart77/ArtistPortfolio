@@ -9,8 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
-import { ArrowLeft, BarChart, Eye, Globe, Shield, RefreshCcw } from "lucide-react";
-import { navigateBackToDashboard } from "@/lib/navigation-utils";
+import { BarChart, Eye, Globe, Shield, RefreshCcw } from "lucide-react";
 import GoogleInsightsPanel from "@/components/google-insights-panel";
 
 export default function AnalyticsSettings() {
@@ -120,15 +119,6 @@ export default function AnalyticsSettings() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between h-16">
             <div className="flex items-center">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => navigateBackToDashboard(navigate)}
-                className="mr-4"
-              >
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                Back to Dashboard
-              </Button>
               <span className="font-serif text-2xl text-primary font-bold">Analytics Settings</span>
             </div>
           </div>
